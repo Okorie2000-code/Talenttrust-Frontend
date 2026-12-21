@@ -68,10 +68,12 @@ function parseDispute(raw: unknown, path: string): ParseResult<Dispute | null | 
   const reason = str(raw.reason, `${path}.reason`);
   if (!reason.ok) return reason;
   const dispute: Dispute = { raisedBy: raisedBy.data, reason: reason.data };
-  if (raw.openedAt !== undefined) {
+  if (raw.openedAt !== undefined && raw.openedAt !== null) {
     const o = str(raw.openedAt, `${path}.openedAt`);
     if (!o.ok) return o;
     dispute.openedAt = o.data;
+  } else if (raw.openedAt === null) {
+    dispute.openedAt = null;
   }
   if (raw.resolvedAt !== undefined && raw.resolvedAt !== null) {
     const r = str(raw.resolvedAt, `${path}.resolvedAt`);
@@ -146,10 +148,12 @@ export function parseContract(raw: unknown, path = 'data'): ParseResult<EscrowCo
   if (dispute.data !== undefined) out.dispute = dispute.data;
 
   for (const key of ['disputeOpenedAt', 'disputedAt', 'createdAt', 'updatedAt'] as const) {
-    if (raw[key] !== undefined) {
+    if (raw[key] !== undefined && raw[key] !== null) {
       const s = str(raw[key], `${path}.${key}`);
       if (!s.ok) return s;
       out[key] = s.data;
+    } else if (raw[key] === null) {
+      out[key] = null;
     }
   }
   return { ok: true, data: out };
@@ -217,4 +221,15 @@ export function parseStats(raw: unknown, path = 'data'): ParseResult<Stats> {
 export function unwrapData(raw: unknown): unknown {
   if (isRecord(raw) && 'data' in raw) return raw.data;
   return raw;
+}
+
+export function parseMilestoneList(raw: unknown, path = 'data'): ParseResult<Milestone[]> {
+  if (!Array.isArray(raw)) return fail(path, 'expected array');
+  const list: Milestone[] = [];
+  for (let i = 0; i < raw.length; i++) {
+    const m = parseMilestone(raw[i], `${path}[${i}]`);
+    if (!m.ok) return m;
+    list.push(m.data);
+  }
+  return { ok: true, data: list };
 }
